@@ -26,7 +26,7 @@ import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-cop
 
 // https://astro.build/config
 export default defineConfig({
-	site: "https://VeinsureLee.github.io",
+	site: "https://veinsure.cn",
 	base: "/",
 	trailingSlash: "always",
 	integrations: [
