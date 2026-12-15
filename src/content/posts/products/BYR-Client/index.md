@@ -5,7 +5,7 @@ description: "BYR-Clinet: a cross-platform BYR BBS client."
 image: "cover.png"
 tags: [Go, App]
 category: Products
-draft: true
+draft: false
 ---
 针对byr论坛进行二次开发的app：BYR-Client，加入ai聊天以及问答功能。
 
