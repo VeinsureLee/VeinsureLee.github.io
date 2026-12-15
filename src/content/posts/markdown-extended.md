@@ -4,13 +4,13 @@ published: 2024-05-01
 updated: 2024-11-29
 description: 'Read more about Markdown features in Fuwari'
 image: ''
-tags: [Demo, Example, Markdown, Fuwari]
+tags: [Demo]
 category: 'Examples'
-draft: false 
+draft: false
 ---
-
 ## GitHub Repository Cards
-You can add dynamic cards that link to GitHub repositories, on page load, the repository information is pulled from the GitHub API. 
+
+Repository cards show GitHub data collected when the site is built. Each card links to the repository.
 
 ::github{repo="Fabrizz/MMM-OnSpotify"}
 
@@ -91,5 +91,4 @@ The content :spoiler[is hidden **ayyy**]!
 
 ```markdown
 The content :spoiler[is hidden **ayyy**]!
-
 ```

@@ -54,14 +54,13 @@ export const navBarConfig: NavBarConfig = {
 
 export const profileConfig: ProfileConfig = {
 	avatar: "assets/images/avatar.jpg", // Relative to the /src directory. Relative to the /public directory if it starts with '/'
-	name: "Lorem Ipsum",
-	bio: "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+	name: "Veinsure Lee",
+	bio: "Just an ordinary master's student with a passion for continuous learning.",
 	links: [
 		{
-			name: "Twitter",
-			icon: "fa6-brands:twitter", // Visit https://icones.js.org/ for icon codes
-			// TODO: veinsure.cn 与 GitHub 主页均未找到你的 Twitter/X 链接，请补充你的主页地址
-			url: "https://x.com/",
+			name: "CSDN",
+			icon: "fa6-solid:blog",
+			url: "https://blog.csdn.net/weixin_72501900",
 		},
 		{
 			name: "Email",

@@ -1,9 +1,11 @@
 # About
-This is the demo site for [Fuwari](https://github.com/saicaca/fuwari).
 
-::github{repo="saicaca/fuwari"}
+Hi, I'm Veinsure Lee 👋
 
-> ### Sources of images used in this site
-> - [Unsplash](https://unsplash.com/)
-> - [星と少女](https://www.pixiv.net/artworks/108916539) by [Stella](https://www.pixiv.net/users/93273965)
-> - [Rabbit - v1.4 Showcase](https://civitai.com/posts/586908) by [Rabbit_YourMajesty](https://civitai.com/user/Rabbit_YourMajesty)
+I'm a master's student in Communication Engineering, having started in 2026. I'm currently exploring Embodied AI and enjoy reading about mathematics and philosophy. Here are some of my interesting open-source projects:
+
+::github{repo="VeinsureLee/thread-scope"}
+
+::github{repo="VeinsureLee/BYR-Client"}
+
+::github{repo="VeinsureLee/auto-cx"}

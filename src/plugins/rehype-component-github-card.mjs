@@ -1,95 +1,148 @@
-/// <reference types="mdast" />
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { h } from "hastscript";
+import { SKIP, visit } from "unist-util-visit";
 
-/**
- * Creates a GitHub Card component.
- *
- * @param {Object} properties - The properties of the component.
- * @param {string} properties.repo - The GitHub repository in the format "owner/repo".
- * @param {import('mdast').RootContent[]} children - The children elements of the component.
- * @returns {import('mdast').Parent} The created GitHub Card component.
- */
-export function GithubCardComponent(properties, children) {
-	if (Array.isArray(children) && children.length !== 0)
-		return h("div", { class: "hidden" }, [
-			'Invalid directive. ("github" directive must be leaf type "::github{repo="owner/repo"}")',
-		]);
+const cacheDir = ".astro/github-cards";
+// Astro processes Markdown during both content sync and page generation.
+const repos = new Map();
+const avatars = new Map();
+const counts = new Intl.NumberFormat("en-US", {
+	notation: "compact",
+	maximumFractionDigits: 1,
+});
 
-	if (!properties.repo?.includes("/"))
-		return h(
-			"div",
-			{ class: "hidden" },
-			'Invalid repository. ("repo" attributte must be in the format "owner/repo")',
-		);
-
-	const repo = properties.repo;
-	const cardUuid = `GC${Math.random().toString(36).slice(-6)}`; // Collisions are not important
-
-	const nAvatar = h(`div#${cardUuid}-avatar`, { class: "gc-avatar" });
-	const nLanguage = h(
-		`span#${cardUuid}-language`,
-		{ class: "gc-language" },
-		"Waiting...",
+async function fetchAvatar(id) {
+	const response = await fetch(
+		`https://avatars.githubusercontent.com/u/${id}?s=48`,
+		{
+			signal: AbortSignal.timeout(4000),
+		},
 	);
+	const type = response.headers.get("content-type");
+	if (!response.ok || !/^image\/(png|jpeg|webp)$/.test(type)) return null;
+	const bytes = Buffer.from(await response.arrayBuffer());
+	return `data:${type};base64,${bytes.toString("base64")}`;
+}
 
-	const nTitle = h("div", { class: "gc-titlebar" }, [
-		h("div", { class: "gc-titlebar-left" }, [
-			h("div", { class: "gc-owner" }, [
-				nAvatar,
-				h("div", { class: "gc-user" }, repo.split("/")[0]),
+async function loadCard(repo) {
+	const file = `${cacheDir}/${encodeURIComponent(repo)}.json`;
+	const cached = await readFile(file, "utf8")
+		.then(JSON.parse)
+		.catch(() => null);
+	try {
+		const headers = { Accept: "application/vnd.github+json" };
+		if (process.env.GITHUB_TOKEN) {
+			headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+		}
+		const response = await fetch(`https://api.github.com/repos/${repo}`, {
+			headers,
+			signal: AbortSignal.timeout(8000),
+		});
+		if (!response.ok) throw new Error(`HTTP ${response.status}`);
+		const data = await response.json();
+		if (data.private) return null;
+		if (
+			!Number.isInteger(data.stargazers_count) ||
+			!Number.isInteger(data.forks_count)
+		) {
+			throw new Error("Missing repository statistics");
+		}
+		const id = data.owner.id;
+		if (!avatars.has(id)) {
+			avatars.set(
+				id,
+				fetchAvatar(id).catch(() => null),
+			);
+		}
+		const card = {
+			description: data.description?.replace(/:[a-zA-Z0-9_]+:/g, "").trim(),
+			stars: data.stargazers_count,
+			forks: data.forks_count,
+			license: data.license?.spdx_id,
+			language: data.language,
+			avatar: (await avatars.get(id)) ?? cached?.avatar,
+		};
+		await mkdir(cacheDir, { recursive: true })
+			.then(() => writeFile(file, JSON.stringify(card)))
+			.catch((error) =>
+				console.warn(`[github-card] Cache write failed: ${error.message}`),
+			);
+		return card;
+	} catch (error) {
+		console.warn(
+			`[github-card] ${repo}: ${error.message}. Using ${cached ? "cached data" : "repository link"}.`,
+		);
+		return cached;
+	}
+}
+
+function renderCard(repo, card) {
+	const [owner, name] = repo.split("/");
+	const title = h("div.gc-titlebar", [
+		h("div.gc-titlebar-left", [
+			h("div.gc-owner", [
+				card?.avatar
+					? h("div.gc-avatar", {
+							style: `background-image:url(${card.avatar})`,
+						})
+					: null,
+				h("div.gc-user", owner),
 			]),
-			h("div", { class: "gc-divider" }, "/"),
-			h("div", { class: "gc-repo" }, repo.split("/")[1]),
+			h("div.gc-divider", "/"),
+			h("div.gc-repo", name),
 		]),
-		h("div", { class: "github-logo" }),
+		h("div.github-logo"),
 	]);
 
-	const nDescription = h(
-		`div#${cardUuid}-description`,
-		{ class: "gc-description" },
-		"Waiting for api.github.com...",
-	);
-
-	const nStars = h(`div#${cardUuid}-stars`, { class: "gc-stars" }, "00K");
-	const nForks = h(`div#${cardUuid}-forks`, { class: "gc-forks" }, "0K");
-	const nLicense = h(`div#${cardUuid}-license`, { class: "gc-license" }, "0K");
-
-	const nScript = h(
-		`script#${cardUuid}-script`,
-		{ type: "text/javascript", defer: true },
-		`
-      fetch('https://api.github.com/repos/${repo}', { referrerPolicy: "no-referrer" }).then(response => response.json()).then(data => {
-        document.getElementById('${cardUuid}-description').innerText = data.description?.replace(/:[a-zA-Z0-9_]+:/g, '') || "Description not set";
-        document.getElementById('${cardUuid}-language').innerText = data.language;
-        document.getElementById('${cardUuid}-forks').innerText = Intl.NumberFormat('en-us', { notation: "compact", maximumFractionDigits: 1 }).format(data.forks).replaceAll("\u202f", '');
-        document.getElementById('${cardUuid}-stars').innerText = Intl.NumberFormat('en-us', { notation: "compact", maximumFractionDigits: 1 }).format(data.stargazers_count).replaceAll("\u202f", '');
-        const avatarEl = document.getElementById('${cardUuid}-avatar');
-        avatarEl.style.backgroundImage = 'url(' + data.owner.avatar_url + ')';
-        avatarEl.style.backgroundColor = 'transparent';
-        document.getElementById('${cardUuid}-license').innerText = data.license?.spdx_id || "no-license";
-        document.getElementById('${cardUuid}-card').classList.remove("fetch-waiting");
-        console.log("[GITHUB-CARD] Loaded card for ${repo} | ${cardUuid}.")
-      }).catch(err => {
-        const c = document.getElementById('${cardUuid}-card');
-        c?.classList.add("fetch-error");
-        console.warn("[GITHUB-CARD] (Error) Loading card for ${repo} | ${cardUuid}.")
-      })
-    `,
-	);
-
+	const children = [title];
+	if (card) {
+		children.push(
+			h("div.gc-description", card.description || "Description not set"),
+			h("div.gc-infobar", [
+				h("div.gc-stars", counts.format(card.stars)),
+				h("div.gc-forks", counts.format(card.forks)),
+				h("div.gc-license", card.license || "no-license"),
+				h("span.gc-language", card.language || ""),
+			]),
+		);
+	}
 	return h(
-		`a#${cardUuid}-card`,
+		"a.card-github.no-styling",
 		{
-			class: "card-github fetch-waiting no-styling",
 			href: `https://github.com/${repo}`,
 			target: "_blank",
-			repo,
+			rel: "noopener",
 		},
-		[
-			nTitle,
-			nDescription,
-			h("div", { class: "gc-infobar" }, [nStars, nForks, nLicense, nLanguage]),
-			nScript,
-		],
+		children,
 	);
+}
+
+export function rehypeGithubCards() {
+	return async (tree) => {
+		const pending = [];
+		visit(tree, "element", (node, index, parent) => {
+			if (node.tagName !== "github") return;
+			const repo = node.properties.repo;
+			if (
+				node.children.length ||
+				typeof repo !== "string" ||
+				!/^[\w-]+\/[\w.-]+$/.test(repo) ||
+				/\/\.{1,2}$/.test(repo)
+			) {
+				parent.children[index] = h(
+					"div.hidden",
+					"Invalid GitHub repository directive",
+				);
+				return SKIP;
+			}
+			if (!repos.has(repo)) repos.set(repo, loadCard(repo));
+			pending.push(
+				repos.get(repo).then((card) => {
+					parent.children[index] = renderCard(repo, card);
+				}),
+			);
+			return SKIP;
+		});
+		await Promise.all(pending);
+	};
 }
